@@ -2,51 +2,79 @@
 
 # Energy Pipeline
 
-Electricity consumption in Provence-Alpes-Côte d'Azur joined with Marseille weather.
+A Python data engineering project that processes electricity consumption data in the Provence-Alpes-Côte d'Azur (PACA) region and combines it with weather observations from Marseille.
 
-## 1. Prerequisites
+The project focuses on building a reproducible and reusable data pipeline, separating configuration, data transformations, and data exploration.
 
-- Python 3.11 or newer
+## 1. Project objectives
+
+The objective is to transform raw electricity consumption and weather datasets into a clean hourly dataset suitable for analysis.
+
+The pipeline includes:
+
+- Loading and managing project configuration.
+- Cleaning and transforming electricity consumption data.
+- Cleaning weather observations.
+- Handling duplicate timestamps and prioritizing definitive data over real-time data.
+- Aggregating and aligning datasets at an hourly frequency.
+- Merging consumption and weather data with timestamp validation.
+
+## 2. Prerequisites
+
+- Python 3.12
 - Git
+- pip
 
 The project uses a standard Python virtual environment (`venv`) to isolate dependencies.
 
-## 2. Clone the repository
+## 3. Clone the repository
 
 ```bash
 git clone https://github.com/sarahmoussaoui/energy-pipeline.git
 cd energy-pipeline
 ```
 
-## 3. Create and activate a virtual environment
+## 4. Set up the environment
 
-On Windows (PowerShell or CMD):
+### Create a virtual environment
+
+On Windows:
 
 ```powershell
 py -3.12 -m venv venv
 ```
 
-Activate it:
+### Activate the environment
+
+PowerShell:
 
 ```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Command Prompt (CMD):
+
+```cmd
 venv\Scripts\activate
 ```
 
-## 4. Install dependencies
-
-Upgrade pip:
+### Upgrade pip
 
 ```bash
 python -m pip install --upgrade pip
 ```
 
-Install the project and its main dependencies:
+### Install the project
+
+Install the project in editable mode:
 
 ```bash
-python -m pip install .
+python -m pip install -e .
 ```
 
-Install development dependencies (pytest, ruff, and jupyterlab):
+Editable installation makes the `energy_pipeline` package importable while allowing changes to the source code without reinstalling it.
+
+### Install development dependencies
 
 ```bash
 python -m pip install --group dev
@@ -66,50 +94,107 @@ Check dependency consistency:
 python -m pip check
 ```
 
-## 6. Development tools
+Verify that the package can be imported:
 
-Run tests:
+```bash
+python -c "import energy_pipeline; print('Package imported successfully')"
+```
+
+Verify configuration loading:
+
+```bash
+python -c "from energy_pipeline.config import load_config; print(load_config())"
+```
+
+## 6. Project structure
+
+```text
+energy-pipeline/
+│
+├── data/
+│   └── frozen/
+│       ├── consumption_paca.csv
+│       └── weather_marseille.csv
+│
+├── notebooks/
+│   └── TP1 notebook(s)
+│
+├── src/
+│   └── energy_pipeline/
+│       ├── __init__.py
+│       ├── config.py
+│       └── transform.py
+│
+├── tests/
+│
+├── check_setup.py
+├── pyproject.toml
+├── .python-version
+├── NAME.txt
+├── README.md
+└── answers.md
+```
+
+## 7. Pipeline implementation
+
+The reusable Python code is organized inside `src/energy_pipeline/`.
+
+### Configuration (`config.py`)
+
+The configuration module centralizes project settings and provides a `load_config()` function.
+
+Data paths are resolved relative to the configuration file using `pathlib`, rather than relying on hard-coded absolute paths.
+
+This makes the project more portable across different operating systems and directory locations.
+
+### Data transformations (`transform.py`)
+
+The transformation module contains the main data processing functions:
+
+| Function               | Responsibility                                           |
+| ---------------------- | -------------------------------------------------------- |
+| `clean_consumption()`  | Cleans and prepares electricity consumption data.        |
+| `clean_weather()`      | Cleans and prepares weather observations.                |
+| `build_hourly_table()` | Combines consumption and weather into an hourly dataset. |
+
+Important implementation decisions:
+
+- **Data integrity:** DataFrames are copied before applying transformations to avoid modifying the original input data.
+- **Duplicate handling:** Records are sorted according to data priority so that definitive measurements are retained over real-time measurements when timestamps conflict.
+- **Temporal alignment:** Both datasets are prepared at an hourly frequency before merging.
+- **Merge validation:** `validate="one_to_one"` ensures that each timestamp occurs exactly once in each dataset during the merge.
+
+## 8. Development tools
+
+### Run tests
 
 ```bash
 pytest
 ```
 
-Check code quality:
+### Check code quality
 
 ```bash
 ruff check .
 ```
 
-Automatically fix linting issues:
+### Automatically fix linting issues
 
 ```bash
 ruff check . --fix
 ```
 
-Format Python files:
+### Format Python files
 
 ```bash
 ruff format .
 ```
 
-Launch JupyterLab:
+## 9. TP1 documentation
 
-```bash
-jupyter lab
-```
+The repository includes an [`answers.md`](answers.md) file containing the answers to the TP1 questions.
 
-## 7. Project structure
-
-```text
-energy-pipeline/
-├── pyproject.toml
-├── README.md
-├── src/
-│   └── energy_pipeline/
-└── tests/
-```
-
-## 8. Environment management
+## 10. Environment management
 
 To deactivate the virtual environment:
 
@@ -120,5 +205,7 @@ deactivate
 To reactivate it later:
 
 ```powershell
-venv\Scripts\activate
+.\venv\Scripts\Activate.ps1
 ```
+
+The virtual environment is local to your machine and should not be committed to Git. Dependencies should be reproducible through the project's `pyproject.toml`.
