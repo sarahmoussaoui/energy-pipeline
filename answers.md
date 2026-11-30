@@ -49,3 +49,17 @@ in pyproject.toml, `uv sync` would not install it for anyone else.
   methods such as `.is_absolute()`, `.exists()` and `.resolve()`.
   `path + "/"` would not even work, because a `Path` cannot be added to a string
   (TypeError).
+
+## Question 4
+
+- Sorting by priority first ensures that the kept data is the definitive one. If we have a situation where data is different within the same timestamp, not sorting by priority will keep the oldest one which is the real-time one (for example) and the data wont be coherent.
+
+## Question 5
+
+- copying the data first instead of affecting it directly will avoid affecting the original dataframe when applying operations (same concept as a pointer), creating a copy ensure that the original dataframe stays untouched.
+
+**Command to test the length and dimensions of the merged DataFrame:**
+
+```cmd
+python -c "import pandas as pd; from energy_pipeline.config import load_config; from energy_pipeline.transform import clean_consumption, clean_weather, build_hourly_table; config = load_config(); consumption_raw = pd.read_csv(config.data_dir / 'frozen' / 'consumption_paca.csv', sep=';'); weather_raw = pd.read_csv(config.data_dir / 'frozen' / 'weather_marseille.csv'); consumption = clean_consumption(consumption_raw); weather = clean_weather(weather_raw); hourly = build_hourly_table(consumption, weather); print(hourly.head()); print('\nShape (rows, columns):', hourly.shape); print('Number of rows:', len(hourly)); print('Number of columns:', len(hourly.columns));"
+```
