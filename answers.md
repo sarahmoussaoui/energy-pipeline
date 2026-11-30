@@ -63,3 +63,7 @@ in pyproject.toml, `uv sync` would not install it for anyone else.
 ```cmd
 python -c "import pandas as pd; from energy_pipeline.config import load_config; from energy_pipeline.transform import clean_consumption, clean_weather, build_hourly_table; config = load_config(); consumption_raw = pd.read_csv(config.data_dir / 'frozen' / 'consumption_paca.csv', sep=';'); weather_raw = pd.read_csv(config.data_dir / 'frozen' / 'weather_marseille.csv'); consumption = clean_consumption(consumption_raw); weather = clean_weather(weather_raw); hourly = build_hourly_table(consumption, weather); print(hourly.head()); print('\nShape (rows, columns):', hourly.shape); print('Number of rows:', len(hourly)); print('Number of columns:', len(hourly.columns));"
 ```
+
+**Validate one-to-one**
+
+- validate="one_to_one" ensures that each timestamp in the consumption DataFrame matches exactly one timestamp in the weather DataFrame, and vice versa. This prevents any duplication or mismatched rows during the merge process.

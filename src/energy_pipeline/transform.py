@@ -26,7 +26,7 @@ WEATHER_RENAME = {
 
 HOURLY_COLUMNS = [
     "timestamp",
-    *CONSUMPTION_RENAME.values(), # unpacking the list
+    *CONSUMPTION_RENAME.values(),  # unpacking the list
     *WEATHER_RENAME.values(),
 ]
 
@@ -41,16 +41,9 @@ def clean_consumption(raw: pd.DataFrame) -> pd.DataFrame:
     for column in CONSUMPTION_RENAME:
         df[column] = pd.to_numeric(df[column], errors="coerce")
 
-    df["priority"] = (
-        df["nature"]
-        .map(NATURE_PRIORITY)
-        .fillna(len(NATURE_PRIORITY))
-    )
+    df["priority"] = df["nature"].map(NATURE_PRIORITY).fillna(len(NATURE_PRIORITY))
 
-    df = (
-        df.sort_values(["timestamp", "priority"])
-        .drop_duplicates("timestamp", keep="first")
-    )
+    df = df.sort_values(["timestamp", "priority"]).drop_duplicates("timestamp", keep="first")
 
     df = df.rename(columns=CONSUMPTION_RENAME)
 
@@ -64,42 +57,38 @@ def clean_consumption(raw: pd.DataFrame) -> pd.DataFrame:
 
     return hourly
 
+
 def clean_weather(raw: pd.DataFrame) -> pd.DataFrame:
-  """Return one row per UTC hour with temperature, wind and humidity."""
-  
-  df = raw.copy()
-  # already is an hourly data
+    """Return one row per UTC hour with temperature, wind and humidity."""
 
-  df["timestamp"] = pd.to_datetime(df["time"], utc=True)
+    df = raw.copy()
+    # already is an hourly data
 
-  for column in WEATHER_RENAME:
-      df[column] = pd.to_numeric(df[column], errors="coerce")
+    df["timestamp"] = pd.to_datetime(df["time"], utc=True)
 
-  # drop rows without a temperature value
-  df.dropna(subset=["temperature_2m"], inplace=True)
+    for column in WEATHER_RENAME:
+        df[column] = pd.to_numeric(df[column], errors="coerce")
 
-  # keep one row per timestamp
-  df.drop_duplicates("timestamp", inplace=True)
-  
-  # return only the weather columns and the timestamp ordered by time 
-  return (
-      df[["timestamp", *WEATHER_RENAME.keys()]]
-      .rename(columns=WEATHER_RENAME)
-      .sort_values("timestamp")
-  )
-  
-def build_hourly_table(consumption: pd.DataFrame, weather: pd.DataFrame) ->pd.DataFrame:
-  """ Join consumption and weather on the hour. Hours missing on one side are dropped. 
-      return hourly columns sorted by time, Hint: DataFrame.merge(..., how="inner", val-
-      idate="one_to_one"). Find out what validate="one_to_one" protects you from.
-  """
-  
-  hourly = pd.merge(
-      consumption,
-      weather,
-      on="timestamp",
-      how="inner",
-      validate="one_to_one" # validate="one_to_one" ensures that each timestamp in the consumption DataFrame matches exactly one timestamp in the weather DataFrame, and vice versa. This prevents any duplication or mismatched rows during the merge process.
-  )
+    # drop rows without a temperature value
+    df.dropna(subset=["temperature_2m"], inplace=True)
 
-  return hourly[HOURLY_COLUMNS].sort_values("timestamp")
+    # keep one row per timestamp
+    df.drop_duplicates("timestamp", inplace=True)
+
+    # return only the weather columns and the timestamp ordered by time
+    return (
+        df[["timestamp", *WEATHER_RENAME.keys()]]
+        .rename(columns=WEATHER_RENAME)
+        .sort_values("timestamp")
+    )
+
+
+def build_hourly_table(consumption: pd.DataFrame, weather: pd.DataFrame) -> pd.DataFrame:
+    """Join consumption and weather on the hour. Hours missing on one side are dropped.
+    return hourly columns sorted by time, Hint: DataFrame.merge(..., how="inner", val-
+    idate="one_to_one"). Find out what validate="one_to_one" protects you from.
+    """
+
+    hourly = pd.merge(consumption, weather, on="timestamp", how="inner", validate="one_to_one")
+
+    return hourly[HOURLY_COLUMNS].sort_values("timestamp")

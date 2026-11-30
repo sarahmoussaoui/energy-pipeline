@@ -1,5 +1,6 @@
 """Read the project settings from config.toml (and the DATA_DIR environment
 variable)."""
+
 import os
 import tomllib
 from dataclasses import dataclass
@@ -25,11 +26,11 @@ def load_config(path: Path | None = None) -> Config:
 
     data_dir = Path(os.environ.get("DATA_DIR") or raw["paths"]["data_dir"])
     if not data_dir.is_absolute():
-        data_dir = path.parent / data_dir # not path + "/" + data_dir, because data_dir may contain subdirectories because of the way the config file is written (e.g. "data/frozen"). We want to preserve that structure, so we use path.parent / data_dir instead of path + "/" + data_dir.
+        data_dir = path.parent / data_dir
 
-    return Config(
-        data_dir=data_dir,
-        region_code=str(raw["consumption"]["region_code"]),
-        latitude=float(raw["weather"]["latitude"]),
-        longitude=float(raw["weather"]["longitude"]),
-    )
+        return Config(
+            data_dir=data_dir,
+            region_code=str(raw["consumption"]["region_code"]),
+            latitude=float(raw["weather"]["latitude"]),
+            longitude=float(raw["weather"]["longitude"]),
+        )
