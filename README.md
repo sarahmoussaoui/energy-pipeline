@@ -209,3 +209,20 @@ To reactivate it later:
 ```
 
 The virtual environment is local to your machine and should not be committed to Git. Dependencies should be reproducible through the project's `pyproject.toml`.
+
+## 12. TP2 Documentation
+
+## Data pipeline
+
+```
+ingest -> validate -> transform -> validate -> save
+```
+
+Build the hourly table from the frozen copy (works offline) or from the live APIs:
+
+```bash
+python -m energy_pipeline.pipeline --source frozen
+python -m energy_pipeline.pipeline --source api --days 10
+```
+
+The pipeline can be re-run safely: running it twice gives the same result as running it once (new rows replace old rows for the same hour, and the output stays sorted and free of duplicates).

@@ -69,3 +69,64 @@ python -c "import pandas as pd; from energy_pipeline.config import load_config; 
 **Validate one-to-one**
 
 - validate="one_to_one" ensures that each timestamp in the consumption DataFrame matches exactly one timestamp in the weather DataFrame, and vice versa. This prevents any duplication or mismatched rows during the merge process.
+
+# TP2
+
+## Question 1
+
+nature values: Données temps réel are raw, provisional measurements. Données consolidées have been validated, but only as an intermediate step. Données définitives are the final published values. Définitives are the most reliable for a report. But when following the link, theres only data of nature "donnnées en temp réels".
+
+## Question 2
+
+NaN in the last weather rows: an archive of observed weather is built from reanalysis and observation data, which arrives with a delay of a few days. The most recent hours therefore come back empty. The line (df.dropna(subset=["temperature_2m"], inplace=True)) in clean_weather deals with it.
+
+## Question 3
+
+Range too narrow or too wide: a range that is too narrow rejects legitimate extremes, such as a cold snap, or an extremely hot day resulting in the pipeline being stopped. One that is too wide lets real errors through, for example a unit mistake (like TP1) or a value ten times too small.
+
+## Question 4
+
+A new or renamed column can no longer slip into the saved file unnoticed. The pipeline fails and forces a schema update.
+
+## Question 5
+
+To examine the data types of the columns in the processed Parquet file, we run:
+
+```bash
+python -c "import pandas as pd; df = pd.read_parquet('data/processed/energy_hourly.parquet'); print(df.dtypes.to_string())"
+```
+
+**Output:**
+
+```text
+timestamp         datetime64[ns, UTC]
+consumption_mw                float64
+solar_mw                      float64
+wind_mw                       float64
+hydro_mw                      float64
+thermal_mw                    float64
+temperature_c                 float64
+wind_kmh                      float64
+humidity_pct                  float64
+```
+
+**Output if CSV was read**
+
+```text
+(venv) C:\Users\moous\Desktop\SID\Processus data\Data Process Practical Work\energy-pipeline>python -c "import pandas as pd; df = pd.read_csv('data/frozen/consumption_paca.csv'); print(df.dtypes.to_string())"
+date_heure;nature;consommation;thermique;nucleaire;eolien;solaire;hydraulique;bioenergies;ech_physiques    object
+```
+
+**Parquet vs CSV:**
+
+Parquet preserves column data types, including the timezone-aware UTC timestamp (`datetime64[ns, UTC]`) and numeric types (`float64`). CSV does not store data types explicitly. When reading a CSV file, pandas may infer the types, and timestamps (including their timezone information) may need to be parsed explicitly using `parse_dates` or `pd.to_datetime()`.
+
+## Question 6
+
+Failure visible from row counts alone: ingest shows about 40,000 rows but transform gives 0 or very few hourly rows, so the join lost the data.
+
+## Question 7
+
+Keep the new row, not the old one: temps réel values are provisional and later replaced by consolidées or définitives. A row fetched later is therefore more likely to be the corrected version.
+
+Git status doesnt list the processed folder because it is ignored in .gitignore.

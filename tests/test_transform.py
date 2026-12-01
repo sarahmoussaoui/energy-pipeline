@@ -27,6 +27,7 @@ def test_clean_consumption_averages_within_the_hour():
 
     assert clean_consumption(raw).loc[0, "consumption_mw"] == 3500.0
 
+
 def test_clean_consumption_prefers_consolidated():
     raw = raw_consumption(
         [
@@ -62,10 +63,7 @@ def test_clean_consumption_handles_dst_transition():
     )
 
     raw = raw_consumption(
-        [
-            (timestamp.isoformat(), "Données définitives", 3000)
-            for timestamp in timestamps
-        ]
+        [(timestamp.isoformat(), "Données définitives", 3000) for timestamp in timestamps]
     )
 
     result = clean_consumption(raw)
