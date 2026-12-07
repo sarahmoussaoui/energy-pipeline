@@ -130,3 +130,89 @@ Failure visible from row counts alone: ingest shows about 40,000 rows but transf
 Keep the new row, not the old one: temps réel values are provisional and later replaced by consolidées or définitives. A row fetched later is therefore more likely to be the corrected version.
 
 Git status doesnt list the processed folder because it is ignored in .gitignore.
+
+# TP3
+
+## Question 1
+
+The uv sync --locked command ensures that the dependencies installed on the server are exactly those specied infi uv.lock, without silently updating the lockfile.
+
+This strict behaviour is important on a server because it guarantees reproducibility and consistency across different environments. Every developer and every GitHub Actions run uses the same dependency versions.
+
+If pyproject.toml and uv.lock are inconsistent, the command fails immediately instead of installing potentially different versions. This prevents unexpected behaviour, compatibility issues and bugs caused by dependency changes.
+
+## Question 2
+
+The GitHub Actions runner has no access to my laptop, so it cannot rely on files, variables or dependencies that exist only locally.
+
+Two problems in the original messy notebook that this run would have revealed are:
+
+- Missing dependencies: The notebook relies on libraries installed manually on my laptop but not declared in pyproject.toml. The GitHub runner would fail when importing those libraries because it installs only the declared dependencies.
+
+- Hidden dependencies on local files or paths: The notebook uses local datasets, absolute file paths or files that are not included in the GitHub repository. Since the runner starts with a clean environment and only retrieves the committed code, it would fail when trying to access those missing ignored files.
+
+## Question 3
+
+The GitHub Actions automated tests protected the main branch.
+
+When I pushed the modified code and opened a pull request, GitHub automatically triggered the tests workflow. The deliberate change from .mean() to .max() caused a test to fail, and GitHub displayed a red cross. It compared the value 3500 (mean) to 4000 (max) and failed.
+
+## Question 4
+
+The property is idempotency: running the pipeline multiple times with overlapping data should produce the same final table, without introducing duplicate records.
+
+Fetching 10 days rather than just 1 day is useful because data may be published late or updated after its initial publication. The 10-day window allows the pipeline to retrieve missing records and corrections to previously published measurements.
+
+## Question 5
+
+Avoiding empty commits keeps the Git history clean and meaningful. A commit should represent an actual change in the data rather than simply indicate that the workflow ran.
+
+## Question 6
+
+Storing data directly in Git becomes unsuitable for large or frequently updated datasets for two main reasons:
+
+- Repository size and performance: Git keeps the history of previous versions of files. Large datasets make the repository grow significantly, increasing cloning, downloading and storage times. Tools such as Git LFS (Large File Storage) help manage large files.
+
+- Frequent data updates: Binary files such as Parquet are not efficiently versioned by Git. Even small changes can result in large new file versions being stored in the repository. Using other solutions such as Amazon S3, Azure Blob Storage or Google Cloud Storage is more appropriate.
+
+### Exercise B
+
+**Execution log:**
+
+```text
+2026-12-07 11:27:58,898 INFO ingest: 960 consumption rows, 264 weather rows (source=api)
+2026-12-07 11:27:58,938 INFO validate: raw consumption is valid
+2026-12-07 11:27:58,949 INFO transform: 240 hourly rows from 2026-11-27 00:00:00+00:00 to 2026-12-06 23:00:00+00:00
+2026-12-07 11:27:59,015 ERROR validation failed, nothing was saved. 12493 problem(s), first ones:
+        column               check  failure_case
+consumption_mw in_range(500, 4000)        4027.0
+consumption_mw in_range(500, 4000)        5463.5
+consumption_mw in_range(500, 4000)        5457.5
+consumption_mw in_range(500, 4000)        5321.5
+consumption_mw in_range(500, 4000)        5169.0
+consumption_mw in_range(500, 4000)        4965.0
+consumption_mw in_range(500, 4000)        4918.0
+consumption_mw in_range(500, 4000)        5228.5
+consumption_mw in_range(500, 4000)        5760.5
+consumption_mw in_range(500, 4000)        5719.5
+Error: Process completed with exit code 1.
+```
+
+**Result:** The ingestion and initial validation steps completed successfully. However, the pipeline failed during the final validation because 12,493 values violated the `consumption_mw` range constraint of 500–4,000 MW.
+
+As a result, **nothing was saved**.
+
+### Exercice C
+
+The log shows: %DEMO_API_KEY%
+
+## Question 7
+
+The API key is still compromised because **Git preserves the entire commit history**. Even if the file containing the key is deleted in a subsequent commit, the original commit still contains it and anyone with access to the repository history may retrieve it.
+
+**The only real fix:**
+
+1. Revoke the exposed API key immediately.
+2. Generate a new API key.
+3. Store the new key securely using environment variables or GitHub Actions secrets.
+4. Never commit API keys or other secrets to the repository.

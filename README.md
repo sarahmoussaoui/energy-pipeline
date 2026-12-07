@@ -228,3 +228,41 @@ python -m energy_pipeline.pipeline --source api --days 10
 ```
 
 The pipeline can be re-run safely: running it twice gives the same result as running it once (new rows replace old rows for the same hour, and the output stays sorted and free of duplicates).
+
+## Automation
+
+This project uses **GitHub Actions** to automate code quality checks and data updates.
+
+### Tests on every push
+
+The `tests.yml` workflow runs automatically on every push to any branch and on every pull request.
+
+It performs three checks:
+
+- **Lint:** `uv run ruff check`
+- **Format check:** `uv run ruff format --check`
+- **Tests:** `uv run pytest`
+
+All checks must pass. Their results are available in the **Actions** tab of the GitHub repository. A status badge in this README displays whether the tests are passing.
+
+### Daily data refresh
+
+The `refresh.yml` workflow runs automatically every day at **05:17 UTC**.
+
+It:
+
+1. Installs the project dependencies.
+2. Runs the pipeline on the last 10 days using the API source.
+3. Updates `data/processed/energy_hourly.parquet`.
+4. Commits and pushes the updated table if the data has changed.
+
+The workflow can also be triggered manually using the **Run workflow** button in the Actions tab.
+
+### Where to see the results
+
+All workflow executions and logs are available in the repository's **GitHub Actions** tab:
+
+- Select **tests** to inspect code quality checks and test results.
+- Select **refresh data** to inspect daily pipeline executions and data updates.
+
+A successful workflow is indicated by a green checkmark. If a workflow fails, its logs show the step that caused the failure.
