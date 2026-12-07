@@ -2,6 +2,8 @@
 
 # Energy Pipeline
 
+![tests](https://github.com/sarahmoussaoui/energy-pipeline/actions/workflows/tests.yml/badge.svg)
+
 A Python data engineering project that processes electricity consumption data in the Provence-Alpes-Côte d'Azur (PACA) region and combines it with weather observations from Marseille.
 
 The project focuses on building a reproducible and reusable data pipeline, separating configuration, data transformations, and data exploration.
