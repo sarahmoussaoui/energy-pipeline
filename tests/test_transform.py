@@ -75,7 +75,7 @@ def test_clean_consumption_handles_dst_transition():
 def test_wind_speed_negative_is_deleted():
     raw = pd.DataFrame(
         {
-            "timestamp": pd.date_range("2025-01-01", periods=3, freq="H"),
+            "time": pd.date_range("2025-01-01", periods=3, freq="h"),
             "wind_speed_10m": [10, -5, 15],
             "temperature_2m": [20, 21, 22],
             "relative_humidity_2m": [50, 55, 60],
