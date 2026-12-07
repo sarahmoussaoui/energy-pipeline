@@ -72,6 +72,9 @@ def clean_weather(raw: pd.DataFrame) -> pd.DataFrame:
     # drop rows without a temperature value
     df.dropna(subset=["temperature_2m"], inplace=True)
 
+    # drop rows with a negative wind speed
+    df.drop(df[df["wind_speed_10m"] < 0].index, inplace=True)
+
     # keep one row per timestamp
     df.drop_duplicates("timestamp", inplace=True)
 
