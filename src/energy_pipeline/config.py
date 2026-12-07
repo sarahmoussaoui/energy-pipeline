@@ -28,9 +28,9 @@ def load_config(path: Path | None = None) -> Config:
     if not data_dir.is_absolute():
         data_dir = path.parent / data_dir
 
-        return Config(
-            data_dir=data_dir,
-            region_code=str(raw["consumption"]["region_code"]),
-            latitude=float(raw["weather"]["latitude"]),
-            longitude=float(raw["weather"]["longitude"]),
-        )
+    return Config(
+        data_dir=data_dir,
+        region_code=str(raw["consumption"]["region_code"]),
+        latitude=float(raw["weather"]["latitude"]),
+        longitude=float(raw["weather"]["longitude"]),
+    )
