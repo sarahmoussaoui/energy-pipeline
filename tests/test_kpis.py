@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from energy_pipeline.kpis import daily_summary, thermosensitivity, evening_peak_share
+from energy_pipeline.kpis import daily_summary, evening_peak_share, thermosensitivity
 
 
 def hourly_day(day: str, consumption: list[float], temperature: float = 10.0) -> pd.DataFrame:
@@ -35,18 +35,15 @@ def test_daily_summary_peak_energy_and_share():
     assert row["renewable_share"] == pytest.approx(24 * 500 / 50_000)
 
 
-
 def test_summer_day_has_one_local_date():
     daily = daily_summary(hourly_day("2025-07-01", [2000.0] * 24))
 
     assert len(daily) == 1
-    assert daily.iloc[0]["date"] == pd.Timestamp("2025-07-01").date() 
+    assert daily.iloc[0]["date"] == pd.Timestamp("2025-07-01").date()
 
 
 def test_incomplete_day_is_dropped():
-    local = pd.date_range(
-        "2025-01-15", periods=5, freq="1h", tz="Europe/Paris" 
-    )
+    local = pd.date_range("2025-01-15", periods=5, freq="1h", tz="Europe/Paris")
 
     hourly = pd.DataFrame(
         {
@@ -81,9 +78,7 @@ def test_thermosensitivity_uses_cold_days_only():
 
 
 def test_evening_peak_share():
-    daily = pd.DataFrame({
-        "peak_hour": [19, 20, 14, 21, 10]
-    })
+    daily = pd.DataFrame({"peak_hour": [19, 20, 14, 21, 10]})
 
     result = evening_peak_share(daily)
 

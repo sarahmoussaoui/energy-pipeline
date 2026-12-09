@@ -10,6 +10,7 @@ import argparse
 import logging
 from itertools import combinations
 
+import matplotlib
 import mlflow
 import numpy as np
 import pandas as pd
@@ -17,9 +18,7 @@ from mlflow.models import infer_signature
 from sklearn.cluster import KMeans
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
-from sklearn.neighbors import KNeighborsClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.mixture import GaussianMixture 
 from sklearn.metrics import (
     adjusted_rand_score,
     davies_bouldin_score,
@@ -29,18 +28,18 @@ from sklearn.metrics import (
     roc_auc_score,
     silhouette_score,
 )
+from sklearn.mixture import GaussianMixture
+from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from energy_pipeline import features, kpis
 from energy_pipeline.config import PROJECT_ROOT, load_config
 from energy_pipeline.pipeline import OUTPUT_NAME
-import matplotlib
 
 matplotlib.use("Agg")  # draw to files, no window
 import matplotlib.pyplot as plt
 from sklearn.metrics import ConfusionMatrixDisplay
-
 
 logger = logging.getLogger("energy_pipeline")
 
@@ -154,12 +153,18 @@ def run_classification(hourly: pd.DataFrame, experiment: str = "high-demand-day"
                     input_example=x_train.head(3),
                     skops_trusted_types=TRUSTED_TYPES,
                 )
-                results.append({"run_id": run.info.run_id, "model": name, **params, **metrics})
+                results.append(
+                    {
+                        "run_id": run.info.run_id,
+                        "model": name,
+                        **params,
+                        **metrics,
+                    }
+                )
                 logger.info(
                     "%s %s f1=%.3f auc=%.3f", name, params, metrics["f1"], metrics["roc_auc"]
                 )
     return pd.DataFrame(results)
-
 
 
 def stability(profiles: pd.DataFrame, n_clusters: int, algorithm: str = "kmeans") -> float:
@@ -197,7 +202,12 @@ def run_clustering(hourly: pd.DataFrame, experiment: str = "daily-profiles") -> 
                     input_example=profiles.head(3),
                 )
                 results.append(
-                    {"run_id": run.info.run_id, "model": algorithm, "n_clusters": n_clusters, **metrics}
+                    {
+                        "run_id": run.info.run_id,
+                        "model": algorithm,
+                        "n_clusters": n_clusters,
+                        **metrics,
+                    }
                 )
                 logger.info(
                     "%s k=%d silhouette=%.3f davies_bouldin=%.3f stability=%.3f smallest=%d",
@@ -209,6 +219,7 @@ def run_clustering(hourly: pd.DataFrame, experiment: str = "daily-profiles") -> 
                     sizes.min(),
                 )
     return pd.DataFrame(results)
+
 
 def choose_clustering(results: pd.DataFrame, min_stability: float = 0.9, min_days: int = 20):
     """Best silhouette among the runs that are stable and have no tiny cluster."""
