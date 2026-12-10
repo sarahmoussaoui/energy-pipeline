@@ -1,0 +1,22 @@
+{
+  "name": "high-demand-classifier",
+  "version": 7,
+  "run_id": "cb9a5952ac114f22a37cdebab9790875",
+  "exported_at": "2026-12-10T09:27:56+00:00",
+  "params": {
+    "model": "knn",
+    "n_neighbors": "15",
+    "algorithm": "brute",
+    "threshold_mw": "5227.9",
+    "train_from": "2024-11-08",
+    "train_to": "2025-12-07",
+    "test_from": "2025-12-08",
+    "test_to": "2026-12-07"
+  },
+  "metrics": {
+    "f1": 0.4286,
+    "precision": 0.6522,
+    "recall": 0.3191,
+    "roc_auc": 0.9591
+  }
+}
