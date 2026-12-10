@@ -512,3 +512,29 @@ By default, when a step fails, GitHub Actions skips all the following steps. The
 - a last step with `if: failure()` that sends a message to the group's shared channel (Discord, Teams, etc..); or without any external service, a step that opens a GitHub issue ("Data refresh failed on <date>"), since every member watching the repository is notified of new issues;
 - the status badge of the workflow at the top of the README, so the state is visible to anyone opening the repository;
 - a named person responsible each week, because an alert sent to everyone is easily assumed to be handled by someone else.
+
+## Exercise C
+
+The function `classifier_performance` rebuilds the daily features, keeps the last 30 days, labels each day with the threshold stored on the model card, and compares with the predictions of the exported classifier.
+
+|           | Last 30 days | Model card (test year) |
+| --------- | ------------ | ---------------------- |
+| Precision | 0.60         | 0.65                   |
+| Recall    | 0.75         | 0.32                   |
+
+On the last 30 days there were 4 high-demand days and the model announced 5: 3 were right, 2 were false alarms, and 1 high-demand day was missed (precision 3/5 = 0.60, recall 3/4 = 0.75).
+
+**Comparison.** Precision is at the level of the card (0.60 against 0.65). Recall is much higher than on the card (0.75 against 0.32), but this must not be read as an improvement: with only 4 high-demand days, each one is worth 25 points of recall, and a single extra miss would have given 0.50. What can be said is that nothing indicates a degradation: on recent days the model behaves at least as well as on its test year.
+
+## Exercise D
+
+The function `cluster_shares` assigns each complete day of the two periods to a cluster with the exported model.
+
+|                                 | Same days in 2025 | Last 30 days (2026) |
+| ------------------------------- | ----------------- | ------------------- |
+| Heating-season days (cluster 0) | 93.1% (27 days)   | 79.3% (23 days)     |
+| Warm-season days (cluster 1)    | 6.9% (2 days)     | 20.7% (6 days)      |
+
+Each period counts 29 days and not 30, because the periods are cut in UTC: the first and last local days are incomplete and `daily_profiles` leaves them out.
+
+This year, 6 days of the period still had the profile of the warm season, against 2 last year. This is consistent with the rest of the monitoring: the period was 1.7 °C milder, mostly because of a very mild mid-November, so the switch to the heating-season rhythm came later. The clustering gives a readable version of the drift: instead of a score of 0.38 on temperature, "four more days than last year still looked like autumn".

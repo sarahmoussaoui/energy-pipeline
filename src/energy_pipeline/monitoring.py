@@ -21,12 +21,20 @@ from evidently.presets import DataDriftPreset, DataSummaryPreset
 from energy_pipeline.config import PROJECT_ROOT, load_config
 from energy_pipeline.pipeline import OUTPUT_NAME
 
+import joblib
+from sklearn.metrics import precision_score, recall_score
+
+from energy_pipeline import features, kpis
+
 logger = logging.getLogger("energy_pipeline")
 
 REPORTS_DIR = PROJECT_ROOT / "reports"
 MAX_AGE_HOURS = 72  # older than this, the table is called stale
 MAX_MISSING_HOURS_SHARE = 0.02  # share of hours absent from the last 30 days
 CURRENT_DAYS = 30  # the recent period that is examined
+MODELS_DIR = PROJECT_ROOT / "models"
+CLASSIFIER_NAME = "high-demand-classifier"
+CLUSTERING_NAME = "daily-profile-clusters"
 
 MONITORED_COLUMNS = [
     "consumption_mw",
@@ -148,6 +156,58 @@ def drift_report(
 
     return drifted
 
+def load_exported(name: str, models_dir: Path = MODELS_DIR):
+    """Return (model, card) from models/, or (None, None) when it has not been exported."""
+    model_path, card_path = models_dir / f"{name}.joblib", models_dir / f"{name}.json"
+    if not model_path.exists():
+        return None, None
+    return joblib.load(model_path), json.loads(card_path.read_text(encoding="utf-8"))
+
+
+def classifier_performance(
+    hourly: pd.DataFrame, model, card: dict, days: int = CURRENT_DAYS
+) -> dict:
+    """Precision and recall of the exported classifier on the last `days` days of the table.
+
+    The true label of a day is known once the day is over: its mean consumption is compared
+    with the threshold stored on the model card (the one the model was trained with).
+    """
+    table = features.build_daily_features(kpis.daily_summary(hourly))
+    dates = pd.to_datetime(table["date"])
+    recent = table[dates > dates.max() - pd.Timedelta(days=days)]
+
+    threshold = float(card["params"]["threshold_mw"])
+    y_true = (recent["mean_mw"] > threshold).astype(int)
+    y_pred = model.predict(recent[features.CLASSIFIER_FEATURES])
+
+    # precision is undefined with no predicted positive, recall with no real positive
+    precision = precision_score(y_true, y_pred, zero_division=0) if y_pred.sum() else None
+    recall = recall_score(y_true, y_pred, zero_division=0) if y_true.sum() else None
+    return {
+        "days": len(recent),
+        "high_demand_days": int(y_true.sum()),
+        "predicted_high_demand_days": int(y_pred.sum()),
+        "precision": None if precision is None else round(float(precision), 3),
+        "recall": None if recall is None else round(float(recall), 3),
+        "card_precision": card["metrics"].get("precision"),
+        "card_recall": card["metrics"].get("recall"),
+    }
+
+
+def cluster_shares(hourly: pd.DataFrame, model, card: dict, days: int = CURRENT_DAYS) -> dict:
+    """Share of each cluster in the last `days` days and in the same days one year earlier."""
+    n_clusters = int(card["params"]["n_clusters"])
+    reference, current = split_reference_current(hourly, days)
+
+    def shares(part: pd.DataFrame) -> dict:
+        profiles = features.daily_profiles(part)
+        if profiles.empty:
+            return {"days": 0}
+        counts = pd.Series(model.predict(profiles)).value_counts(normalize=True)
+        result = {str(k): round(float(counts.get(k, 0.0)), 3) for k in range(n_clusters)}
+        return {"days": len(profiles), **result}
+
+    return {"reference": shares(reference), "current": shares(current)}
 
 def run(
     reports_dir: Path = REPORTS_DIR,
@@ -180,6 +240,13 @@ def run(
             reports_dir / "monitoring.html",
         ),
     }
+
+    classifier, card = load_exported(CLASSIFIER_NAME)
+    if classifier is not None:
+        summary["classifier"] = classifier_performance(hourly, classifier, card)
+    clustering, card = load_exported(CLUSTERING_NAME)
+    if clustering is not None:
+        summary["clusters"] = cluster_shares(hourly, clustering, card)
 
     (reports_dir / "monitoring.json").write_text(
         json.dumps(summary, indent=2),

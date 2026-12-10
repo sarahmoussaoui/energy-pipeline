@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-10T15:07:47+00:00",
+  "generated_at": "2026-12-10T15:27:52+00:00",
   "rows": 18454,
   "freshness": {
     "last_timestamp": "2026-12-09T23:00:00+00:00",
-    "age_hours": 16.1,
+    "age_hours": 16.5,
     "ok": true
   },
   "completeness": {
@@ -45,6 +45,27 @@
       "score": 0.0324,
       "threshold": 0.1,
       "drifted": false
+    }
+  },
+  "classifier": {
+    "days": 30,
+    "high_demand_days": 4,
+    "predicted_high_demand_days": 5,
+    "precision": 0.6,
+    "recall": 0.75,
+    "card_precision": 0.6522,
+    "card_recall": 0.3191
+  },
+  "clusters": {
+    "reference": {
+      "days": 29,
+      "0": 0.931,
+      "1": 0.069
+    },
+    "current": {
+      "days": 29,
+      "0": 0.793,
+      "1": 0.207
     }
   }
 }
