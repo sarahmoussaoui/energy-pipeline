@@ -21,7 +21,6 @@ from evidently.presets import DataDriftPreset, DataSummaryPreset
 from energy_pipeline.config import PROJECT_ROOT, load_config
 from energy_pipeline.pipeline import OUTPUT_NAME
 
-
 logger = logging.getLogger("energy_pipeline")
 
 REPORTS_DIR = PROJECT_ROOT / "reports"

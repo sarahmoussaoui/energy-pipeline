@@ -297,3 +297,36 @@ The application reads only files of the repository:
 | High-demand day | Probability and decision for one day (threshold chosen by the user), or for a CSV of several days |
 | Types of day    | The clusters of daily profiles, with their names                                                  |
 | Monitoring      | Freshness and completeness of the table, drift of the last 30 days                                |
+
+## Monitoring
+
+The module `src/energy_pipeline/monitoring.py` watches the hourly table. The scheduled workflow `refresh data` runs it every day after the refresh; it can also be run by hand:
+
+```
+uv run python -m energy_pipeline.monitoring
+```
+
+Without uv (venv or conda): `python -m energy_pipeline.monitoring`. Add `--check` to end with an error when a blocking check fails.
+
+### What is monitored
+
+| Check        | Question                                                                                        | Threshold                                             | Blocking |
+| ------------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------- |
+| Freshness    | How old is the most recent row?                                                                 | Fails above **72 hours**                              | Yes      |
+| Completeness | How many hours are missing in the last 30 days?                                                 | Fails above **2% of the hours** (more than 14 of 720) | Yes      |
+| Drift        | Have the distributions of the last 30 days moved, compared with the same days one year earlier? | Normalised Wasserstein distance above 0.1             | No       |
+
+Drift is computed with Evidently on five columns: `consumption_mw`, `temperature_c`, `wind_kmh`, `humidity_pct` and `solar_mw`. The comparison is year on year, so that the seasons are not reported as drift.
+
+### Outputs
+
+- `reports/monitoring.json`: a short summary (freshness, completeness, drift score per column). It is committed by the workflow and displayed in the Monitoring tab of the application.
+- `reports/monitoring.html`: the full Evidently page. It is not committed; each run of the workflow keeps it for 14 days as the artifact `monitoring-report`.
+
+### What a red run means
+
+A red run of `refresh data` means that the data is **stale** (no new row for more than 72 hours: the refresh is not bringing data in) or **incomplete** (more than 2% of the hours of the last 30 days are missing). The message `CHECK FAILED: …` in the log of the step "Monitor the data" says which one. What to do: open the run in the Actions tab, read that message, download the artifact `monitoring-report`, then check the data source and the refresh steps.
+
+A red run never means drift. Drift is a signal to investigate, not a failure: it is reported in the summary and in the application, and a person decides whether it matters.
+
+Even when the run is red, the table and the summary are still committed and the report is still uploaded, so the repository and the application show the real state of the data.

@@ -434,3 +434,81 @@ Everything came from the Git repository, or was rebuilt from what the repository
 - **Data:** from the file `data/processed/energy_hourly.parquet`, which is committed in the repository (and updated by the daily refresh). The application does not download or rebuild anything: it only reads this file.
 - **Models:** from the files in `models/` (`high-demand-classifier.joblib`, `daily-profile-clusters.joblib` and their `.json` cards), written by `python -m energy_pipeline.export_models` and committed. This is why `mlflow.db` is not needed: MLflow and its registry are used on my machine to train, compare and choose, and the chosen models are then exported as ordinary files. The card keeps what the application displays (version, parameters, metrics).
 - **Packages:** they are not in the repository. `uv sync` created a new `.venv` and downloaded them, using `pyproject.toml` (what the project needs) and `uv.lock` (the exact versions). The copy therefore runs with the same versions as my project.
+
+# TP6
+
+## Question 1
+
+**With the previous 30 days.** Every autumn the temperature falls, consumption rises and solar production drops from one month to the next. The comparison would report drift on almost every column, although nothing abnormal is happening: it would detect the seasons change.
+
+**With the whole history.** The reference would mix all seasons, so its distributions are wide averages of the year. Drift would be reported almost all the time, whatever the month. And a real change would be harder to see.
+
+Comparing with the same calendar days one year earlier removes the seasonal effect: what remains is the difference between this year and last year.
+
+## Question 2
+
+The comparison is between 10 November - 9 December 2026 and the same days of 2025. Four of the five monitored columns are flagged, against a threshold of 0.1:
+
+| Column         | Score | Drifted |
+| -------------- | ----- | ------- |
+| consumption_mw | 0.43  | yes     |
+| temperature_c  | 0.38  | yes     |
+| wind_kmh       | 0.34  | yes     |
+| humidity_pct   | 0.34  | yes     |
+| solar_mw       | 0.03  | no      |
+
+The three weather columns and consumption have drifted; solar production has not. That pattern points to the weather: this period did not have the same weather as last year's, consumption followed because it depends on temperature, while solar production, which depends mostly on the length of the day, is almost identical on the same calendar days.
+
+**How many degrees separate the two periods?** The mean temperature is 11.7 °C for the current period (10 November - 9 December 2026) against 10.1 °C for the same days of 2025: this year is about 1.7 °C warmer. The difference comes mainly from mid-November, which was very mild (17 to 19 °C, above the usual range of the reference), while the end of the period is back in that range, with a short cold spell near 0 °C in early December.
+
+**Is the pipeline broken?** No. The two checks that describe the pipeline are ok: the last row is 14.9 hours old (limit: 72 hours) and 0 hour out of 720 is missing in the last 30 days. The data arrives on time, complete, and the values are plausible. The drift describes the real world, not a defect.
+
+**Is a model trained on last year still valid?** The drift does not answer that. The inputs of the classifier have moved (temperature, and consumption of the previous days), but the model stays valid as long as the relationship it learned still holds and the new values remain inside the range seen in training.
+
+## Question 3
+
+Stale or incomplete data is a defect of the pipeline: the product shows wrong or outdated figures, the cause is technical (an API that failed, a job that did not run) and someone can fix it. Stopping the workflow is the right reaction.
+
+Drift is information about the world, not a defect. My own run shows it: freshness and completeness are ok, yet 4 columns out of 5 are flagged, in a fair year-on-year comparison. If drift were blocking:
+
+- the scheduled workflow would be red most of the time; a workflow that is always red is ignored, including on the day it is red for a real reason;
+- stopping would not repair anything, since the data is correct;
+- it could make things worse: if the refresh stops, the table becomes stale and the application shows older data.
+
+**When to make it blocking:** A very large drift can only be an error (a change of unit, a sensor stuck at one value): that is in fact a data quality check, with a much higher threshold.
+
+## Question 4
+
+Without `method=DRIFT_METHOD`, Evidently chooses the method itself from the number of rows. With about 720 rows per period, the page shows "K-S p_value" for the five columns: a Kolmogorov-Smirnov test, whose score is a p-value and no longer a distance.
+
+The two kinds of score have opposite meanings:
+
+- a **distance** (Wasserstein): drift when the score is **large**, above the threshold (0.1);
+- a **p-value** (K-S test): drift when the score is **small**, below the threshold (0.05).
+
+### Exercice B:
+
+```cmd
+python -c "import pandas as pd; from energy_pipeline import monitoring; hourly = pd.read_parquet('data/processed/energy_hourly.parquet'); end = hourly['timestamp'].max(); in_gap = (hourly['timestamp'] > end - pd.Timedelta(days=17)) & (hourly['timestamp'] <= end - pd.Timedelta(days=14)); with_gap = hourly[~in_gap]; summary = {'freshness': monitoring.freshness(with_gap), 'completeness': monitoring.completeness(with_gap)}; print(summary['freshness']); print(summary['completeness']); print(monitoring.failed_checks(summary))"
+```
+
+**Which check catches it?** The completeness check. It expects 720 hours in the last 30 days and finds 648: 72 hours are missing, that is 10% of the period, above the limit of 2%. `failed_checks` returns one message, "72 hours missing in 30 days", and with `--check` the workflow would stop.
+
+**Would freshness alone have detected it?** No. Freshness only looks at the most recent row: its date has not changed. A table can be perfectly up to date and still have a hole in it.
+
+## Question 5
+
+By default, when a step fails, GitHub Actions skips all the following steps. The monitoring step ends with exit code 1 when the data is stale or incomplete, so without `if: always()` the two last steps would not run on exactly the morning they are most needed:
+
+- **The Evidently page would not be uploaded.** The full report of the failing run, the one needed to understand what went wrong, would be lost when the runner is destroyed.
+- **Nothing would be committed.** The rows downloaded that morning would be thrown away, and `reports/monitoring.json` would stay at its last good version. The Monitoring tab of the application would keep showing yesterday's healthy summary while the run is red: the application would hide the problem.
+
+## Question 6
+
+**Who receives the email?** Only one person, not the group. For a scheduled workflow, GitHub notifies the user who last modified the `schedule` in the workflow file (for a manual run), and only if that person's notification settings include failed Actions runs.
+
+**What I would set up:**
+
+- a last step with `if: failure()` that sends a message to the group's shared channel (Discord, Teams, etc..); or without any external service, a step that opens a GitHub issue ("Data refresh failed on <date>"), since every member watching the repository is notified of new issues;
+- the status badge of the workflow at the top of the README, so the state is visible to anyone opening the repository;
+- a named person responsible each week, because an alert sent to everyone is easily assumed to be handled by someone else.
