@@ -212,7 +212,7 @@ To reactivate it later:
 
 The virtual environment is local to your machine and should not be committed to Git. Dependencies should be reproducible through the project's `pyproject.toml`.
 
-## 12. TP2 Documentation
+## 12. TP Documentation
 
 ## Data pipeline
 
@@ -266,3 +266,34 @@ All workflow executions and logs are available in the repository's **GitHub Acti
 - Select **refresh data** to inspect daily pipeline executions and data updates.
 
 A successful workflow is indicated by a green checkmark. If a workflow fails, its logs show the step that caused the failure.
+
+## Application
+
+A Streamlit application shows the three products of the pipeline: the indicators, the high-demand day prediction, the types of day, and a monitoring page.
+
+Start it from the project root:
+
+```
+uv run streamlit run app/streamlit_app.py
+```
+
+Without uv (venv or conda), after `pip install -e .`:
+
+```
+streamlit run app/streamlit_app.py
+```
+
+Then open http://localhost:8501.
+
+The application reads only files of the repository:
+
+- `data/processed/energy_hourly.parquet`: the hourly table built by the pipeline;
+- `models/`: the two exported models and their cards. To export them again after a new training: `python -m energy_pipeline.export_models`;
+- `reports/monitoring.json`: the drift report, written by `python -m energy_pipeline.monitoring`.
+
+| Tab             | Content                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| Indicators      | Peak, energy, thermosensitivity, renewable share, evening-peak days, with their definitions       |
+| High-demand day | Probability and decision for one day (threshold chosen by the user), or for a CSV of several days |
+| Types of day    | The clusters of daily profiles, with their names                                                  |
+| Monitoring      | Freshness and completeness of the table, drift of the last 30 days                                |
